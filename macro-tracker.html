@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Macros" />
+<meta name="theme-color" content="#0a0a0a" />
+<title>Macro Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #0a0a0a;
+    --bg2: #141414;
+    --bg3: #1e1e1e;
+    --bg4: #282828;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0ede8;
+    --text2: #888;
+    --text3: #555;
+    --accent: #e8d5b0;
+    --accent2: #c4a96e;
+    --cal: #e07b54;
+    --prot: #5b9cf6;
+    --carb: #e8b84b;
+    --fat: #5ec48a;
+    --danger: #e05454;
+    --r: 12px;
+    --rl: 18px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 16px; overflow: hidden; }
+
+  /* ── Layout ── */
+  .app { display: flex; flex-direction: column; height: 100%; height: 100dvh; max-width: 480px; margin: 0 auto; }
+
+  /* ── Status bar spacer ── */
+  .status-spacer { height: var(--safe-top); background: var(--bg); flex-shrink: 0; }
+
+  /* ── Header ── */
+  .header { padding: 16px 20px 12px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .header-title { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; color: var(--text); }
+  .header-date { font-size: 12px; color: var(--text2); font-family: 'DM Mono', monospace; margin-top: 2px; }
+  .streak-badge { background: var(--bg3); border: 0.5px solid var(--border2); border-radius: 99px; padding: 6px 12px; font-size: 12px; font-weight: 500; color: var(--accent); display: flex; align-items: center; gap: 5px; }
+
+  /* ── Scrollable content ── */
+  .scroll { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding: 0 16px; }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  /* ── Macro ring summary ── */
+  .summary-card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--rl); padding: 20px; margin-bottom: 14px; display: flex; align-items: center; gap: 20px; }
+  .ring-wrap { position: relative; flex-shrink: 0; }
+  .ring-wrap svg { display: block; }
+  .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring-cal { font-size: 22px; font-weight: 600; color: var(--text); line-height: 1; font-family: 'DM Mono', monospace; }
+  .ring-label { font-size: 10px; color: var(--text2); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .macro-pills { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .macro-pill { display: flex; align-items: center; gap: 8px; }
+  .pill-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .pill-info { flex: 1; }
+  .pill-bar-bg { height: 4px; background: var(--bg4); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+  .pill-bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+  .pill-name { font-size: 12px; color: var(--text2); }
+  .pill-val { font-size: 13px; font-weight: 500; color: var(--text); font-family: 'DM Mono', monospace; }
+
+  /* ── Camera button ── */
+  .camera-btn-wrap { margin-bottom: 14px; }
+  .camera-btn { width: 100%; background: var(--accent2); border: none; border-radius: var(--rl); padding: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; color: #0a0a0a; cursor: pointer; transition: opacity 0.15s, transform 0.1s; position: relative; }
+  .camera-btn:active { opacity: 0.85; transform: scale(0.98); }
+  .camera-btn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+  .camera-icon { font-size: 22px; }
+
+  /* ── Preview card ── */
+  .preview-card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--rl); overflow: hidden; margin-bottom: 14px; display: none; }
+  .preview-card.show { display: block; }
+  .preview-img { width: 100%; height: 200px; object-fit: cover; display: block; }
+  .preview-actions { padding: 14px 16px; display: flex; gap: 10px; }
+  .btn-retake { flex: 1; padding: 12px; border: 0.5px solid var(--border2); border-radius: var(--r); background: transparent; color: var(--text2); font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: background 0.15s; }
+  .btn-retake:active { background: var(--bg3); }
+  .btn-analyze { flex: 2; padding: 12px; border: none; border-radius: var(--r); background: var(--text); color: var(--bg); font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-analyze:active { opacity: 0.85; }
+  .btn-analyze:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── Analyzing overlay ── */
+  .analyzing-card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--rl); padding: 28px 20px; text-align: center; margin-bottom: 14px; display: none; }
+  .analyzing-card.show { display: block; }
+  .pulse-ring { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%; border: 2px solid var(--border2); border-top-color: var(--accent2); animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .analyzing-card p { font-size: 14px; color: var(--text2); line-height: 1.5; }
+  .analyzing-card em { color: var(--accent); font-style: normal; font-weight: 500; }
+
+  /* ── Result card ── */
+  .result-card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--rl); overflow: hidden; margin-bottom: 14px; display: none; }
+  .result-card.show { display: block; }
+  .result-img-wrap { position: relative; }
+  .result-img { width: 100%; height: 160px; object-fit: cover; display: block; }
+  .result-img-overlay { position: absolute; bottom: 0; left: 0; right: 0; padding: 30px 16px 14px; background: linear-gradient(transparent, rgba(10,10,10,0.9)); }
+  .result-name { font-size: 18px; font-weight: 600; color: var(--text); }
+  .result-portion { font-size: 13px; color: rgba(240,237,232,0.6); margin-top: 2px; }
+  .result-macros { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); }
+  .result-macro { background: var(--bg2); padding: 14px 10px; text-align: center; }
+  .result-macro-val { font-size: 18px; font-weight: 600; font-family: 'DM Mono', monospace; }
+  .result-macro-label { font-size: 10px; color: var(--text2); margin-top: 3px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .result-macro.cal .result-macro-val { color: var(--cal); }
+  .result-macro.prot .result-macro-val { color: var(--prot); }
+  .result-macro.carb .result-macro-val { color: var(--carb); }
+  .result-macro.fat .result-macro-val { color: var(--fat); }
+  .result-notes { padding: 12px 16px; border-top: 0.5px solid var(--border); font-size: 13px; color: var(--text2); line-height: 1.6; }
+  .result-footer { padding: 12px 16px 16px; display: flex; gap: 10px; }
+  .btn-discard { flex: 1; padding: 14px; border: 0.5px solid var(--border2); border-radius: var(--r); background: transparent; color: var(--text2); font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .btn-log { flex: 2; padding: 14px; border: none; border-radius: var(--r); background: var(--fat); color: #0a2e18; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity 0.15s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-log:active { opacity: 0.85; }
+
+  /* ── Error ── */
+  .error-card { background: rgba(224,84,84,0.1); border: 0.5px solid rgba(224,84,84,0.3); border-radius: var(--r); padding: 14px 16px; margin-bottom: 14px; font-size: 13px; color: #f09090; line-height: 1.5; display: none; }
+  .error-card.show { display: block; }
+
+  /* ── History ── */
+  .history-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; margin-top: 4px; }
+  .history-title { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.6px; }
+  .btn-clear { background: none; border: none; color: var(--text3); font-family: 'DM Sans', sans-serif; font-size: 13px; cursor: pointer; padding: 4px 0; }
+  .btn-clear:active { color: var(--danger); }
+  .empty-state { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--rl); padding: 32px 20px; text-align: center; margin-bottom: 14px; }
+  .empty-icon { font-size: 36px; margin-bottom: 12px; opacity: 0.3; }
+  .empty-state p { font-size: 14px; color: var(--text3); line-height: 1.6; }
+  .history-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .history-item { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--r); display: flex; align-items: center; gap: 12px; padding: 12px; overflow: hidden; }
+  .history-thumb { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: var(--bg3); }
+  .history-thumb-ph { width: 48px; height: 48px; border-radius: 8px; background: var(--bg3); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .history-info { flex: 1; min-width: 0; }
+  .history-name { font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .history-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .history-cals { font-size: 15px; font-weight: 600; color: var(--cal); font-family: 'DM Mono', monospace; flex-shrink: 0; }
+  .history-del { background: none; border: none; color: var(--text3); font-size: 18px; cursor: pointer; padding: 6px; flex-shrink: 0; border-radius: 6px; line-height: 1; }
+  .history-del:active { color: var(--danger); background: rgba(224,84,84,0.1); }
+
+  /* ── Bottom safe area ── */
+  .bottom-spacer { height: calc(var(--safe-bot) + 8px); flex-shrink: 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="status-spacer"></div>
+
+  <div class="header">
+    <div>
+      <div class="header-title">Macro Tracker</div>
+      <div class="header-date" id="header-date"></div>
+    </div>
+    <div class="streak-badge">🔥 <span id="streak-count">0</span> day streak</div>
+  </div>
+
+  <div class="scroll">
+
+    <!-- Daily summary ring -->
+    <div class="summary-card">
+      <div class="ring-wrap">
+        <svg width="100" height="100" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="42" fill="none" stroke="#1e1e1e" stroke-width="9"/>
+          <circle id="ring-prot" cx="50" cy="50" r="42" fill="none" stroke="#5b9cf6" stroke-width="9" stroke-linecap="round" stroke-dasharray="0 264" transform="rotate(-90 50 50)" style="transition:stroke-dasharray 0.6s ease"/>
+          <circle id="ring-carb" cx="50" cy="50" r="42" fill="none" stroke="#e8b84b" stroke-width="9" stroke-linecap="round" stroke-dasharray="0 264" transform="rotate(-90 50 50)" style="transition:stroke-dasharray 0.6s ease"/>
+          <circle id="ring-fat" cx="50" cy="50" r="42" fill="none" stroke="#5ec48a" stroke-width="9" stroke-linecap="round" stroke-dasharray="0 264" transform="rotate(-90 50 50)" style="transition:stroke-dasharray 0.6s ease"/>
+        </svg>
+        <div class="ring-center">
+          <div class="ring-cal" id="ring-cal-num">0</div>
+          <div class="ring-label">kcal</div>
+        </div>
+      </div>
+      <div class="macro-pills">
+        <div class="macro-pill">
+          <div class="pill-dot" style="background:var(--prot)"></div>
+          <div class="pill-info">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span class="pill-name">Protein</span>
+              <span class="pill-val"><span id="s-prot">0</span>g</span>
+            </div>
+            <div class="pill-bar-bg"><div class="pill-bar-fill" id="b-prot" style="background:var(--prot);width:0%"></div></div>
+          </div>
+        </div>
+        <div class="macro-pill">
+          <div class="pill-dot" style="background:var(--carb)"></div>
+          <div class="pill-info">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span class="pill-name">Carbs</span>
+              <span class="pill-val"><span id="s-carb">0</span>g</span>
+            </div>
+            <div class="pill-bar-bg"><div class="pill-bar-fill" id="b-carb" style="background:var(--carb);width:0%"></div></div>
+          </div>
+        </div>
+        <div class="macro-pill">
+          <div class="pill-dot" style="background:var(--fat)"></div>
+          <div class="pill-info">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span class="pill-name">Fat</span>
+              <span class="pill-val"><span id="s-fat">0</span>g</span>
+            </div>
+            <div class="pill-bar-bg"><div class="pill-bar-fill" id="b-fat" style="background:var(--fat);width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Camera button -->
+    <div class="camera-btn-wrap" id="camera-wrap">
+      <button class="camera-btn" onclick="void 0">
+        <input type="file" id="file-input" accept="image/*" capture="environment" />
+        <span class="camera-icon">📷</span>
+        <span>Snap your meal</span>
+      </button>
+    </div>
+
+    <!-- Preview card -->
+    <div class="preview-card" id="preview-card">
+      <img class="preview-img" id="preview-img" alt="Your food" />
+      <div class="preview-actions">
+        <button class="btn-retake" id="btn-retake">Retake</button>
+        <button class="btn-analyze" id="btn-analyze">✦ Analyze macros</button>
+      </div>
+    </div>
+
+    <!-- Analyzing -->
+    <div class="analyzing-card" id="analyzing-card">
+      <div class="pulse-ring"></div>
+      <p>Identifying your food and<br/><em>calculating macros...</em></p>
+    </div>
+
+    <!-- Error -->
+    <div class="error-card" id="error-card"></div>
+
+    <!-- Result -->
+    <div class="result-card" id="result-card">
+      <div class="result-img-wrap">
+        <img class="result-img" id="result-img" alt="Analyzed food" />
+        <div class="result-img-overlay">
+          <div class="result-name" id="result-name"></div>
+          <div class="result-portion" id="result-portion"></div>
+        </div>
+      </div>
+      <div class="result-macros">
+        <div class="result-macro cal">
+          <div class="result-macro-val" id="r-cal">—</div>
+          <div class="result-macro-label">kcal</div>
+        </div>
+        <div class="result-macro prot">
+          <div class="result-macro-val" id="r-prot">—</div>
+          <div class="result-macro-label">protein</div>
+        </div>
+        <div class="result-macro carb">
+          <div class="result-macro-val" id="r-carb">—</div>
+          <div class="result-macro-label">carbs</div>
+        </div>
+        <div class="result-macro fat">
+          <div class="result-macro-val" id="r-fat">—</div>
+          <div class="result-macro-label">fat</div>
+        </div>
+      </div>
+      <div class="result-notes" id="result-notes"></div>
+      <div class="result-footer">
+        <button class="btn-discard" id="btn-discard">Discard</button>
+        <button class="btn-log" id="btn-log">＋ Add to today</button>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="history-header">
+      <div class="history-title">Today's log</div>
+      <button class="btn-clear" id="btn-clear">Clear all</button>
+    </div>
+    <div id="history-area"></div>
+
+    <div class="bottom-spacer"></div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'macrotracker_v2';
+let log = [];
+let currentResult = null;
+let currentB64 = null;
+let currentDataUrl = null;
+
+function todayKey() { return new Date().toISOString().slice(0, 10); }
+
+function loadLog() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const all = JSON.parse(raw);
+    log = all[todayKey()] || [];
+  } catch(e) { log = []; }
+}
+
+function saveLog() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const all = raw ? JSON.parse(raw) : {};
+    all[todayKey()] = log;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+  } catch(e) {}
+}
+
+function computeStreak() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return 0;
+    const all = JSON.parse(raw);
+    let streak = 0;
+    const d = new Date();
+    for (let i = 0; i < 365; i++) {
+      const key = d.toISOString().slice(0, 10);
+      if (all[key] && all[key].length > 0) { streak++; d.setDate(d.getDate() - 1); }
+      else break;
+    }
+    return streak;
+  } catch(e) { return 0; }
+}
+
+function totals() {
+  return log.reduce((a, x) => ({
+    cal: a.cal + (x.calories||0),
+    prot: a.prot + (x.protein||0),
+    carbs: a.carbs + (x.carbs||0),
+    fat: a.fat + (x.fat||0),
+  }), {cal:0, prot:0, carbs:0, fat:0});
+}
+
+const CIRC = 2 * Math.PI * 42;
+
+function updateSummary() {
+  const t = totals();
+  document.getElementById('ring-cal-num').textContent = Math.round(t.cal);
+  document.getElementById('s-prot').textContent = Math.round(t.prot);
+  document.getElementById('s-carb').textContent = Math.round(t.carbs);
+  document.getElementById('s-fat').textContent = Math.round(t.fat);
+
+  const maxCal = 2000;
+  const protFrac = Math.min(1, t.prot / 150);
+  const carbFrac = Math.min(1, t.carbs / 250);
+  const fatFrac = Math.min(1, t.fat / 70);
+
+  const protLen = protFrac * CIRC * 0.33;
+  const carbLen = carbFrac * CIRC * 0.33;
+  const fatLen = fatFrac * CIRC * 0.33;
+
+  const rP = document.getElementById('ring-prot');
+  const rC = document.getElementById('ring-carb');
+  const rF = document.getElementById('ring-fat');
+
+  rP.style.strokeDasharray = `${protLen} ${CIRC - protLen}`;
+  rP.style.strokeDashoffset = 0;
+
+  const protOffset = -protLen;
+  rC.style.strokeDasharray = `${carbLen} ${CIRC - carbLen}`;
+  rC.setAttribute('transform', `rotate(${-90 + (protLen/CIRC*360)} 50 50)`);
+
+  rF.style.strokeDasharray = `${fatLen} ${CIRC - fatLen}`;
+  rF.setAttribute('transform', `rotate(${-90 + ((protLen+carbLen)/CIRC*360)} 50 50)`);
+
+  const maxG = 150;
+  document.getElementById('b-prot').style.width = Math.min(100, (t.prot/maxG*100)) + '%';
+  document.getElementById('b-carb').style.width = Math.min(100, (t.carbs/250*100)) + '%';
+  document.getElementById('b-fat').style.width = Math.min(100, (t.fat/70*100)) + '%';
+
+  document.getElementById('streak-count').textContent = computeStreak();
+}
+
+function fmt(ts) {
+  return new Date(ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+
+function renderHistory() {
+  const area = document.getElementById('history-area');
+  if (log.length === 0) {
+    area.innerHTML = `<div class="empty-state"><div class="empty-icon">🍽</div><p>No meals logged today.<br/>Snap a photo to get started.</p></div>`;
+    return;
+  }
+  const list = document.createElement('div');
+  list.className = 'history-list';
+  [...log].reverse().forEach((item, ri) => {
+    const idx = log.length - 1 - ri;
+    const el = document.createElement('div');
+    el.className = 'history-item';
+    const thumbHtml = item.thumb
+      ? `<img class="history-thumb" src="${item.thumb}" alt="${item.name}" />`
+      : `<div class="history-thumb-ph">🍴</div>`;
+    el.innerHTML = `
+      ${thumbHtml}
+      <div class="history-info">
+        <div class="history-name">${item.name}</div>
+        <div class="history-sub">${item.portion} · ${fmt(item.ts)} · P${Math.round(item.protein)}g C${Math.round(item.carbs)}g F${Math.round(item.fat)}g</div>
+      </div>
+      <div class="history-cals">${Math.round(item.calories)}</div>
+      <button class="history-del" data-i="${idx}" aria-label="Remove">×</button>
+    `;
+    list.appendChild(el);
+  });
+  area.innerHTML = '';
+  area.appendChild(list);
+  area.querySelectorAll('.history-del').forEach(btn => {
+    btn.addEventListener('click', () => {
+      log.splice(+btn.dataset.i, 1);
+      saveLog(); updateSummary(); renderHistory();
+    });
+  });
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-card');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 7000);
+}
+
+function resetUI() {
+  document.getElementById('preview-card').classList.remove('show');
+  document.getElementById('analyzing-card').classList.remove('show');
+  document.getElementById('result-card').classList.remove('show');
+  document.getElementById('file-input').value = '';
+  currentResult = null;
+  currentB64 = null;
+  currentDataUrl = null;
+}
+
+document.getElementById('file-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    currentDataUrl = ev.target.result;
+    currentB64 = currentDataUrl.split(',')[1];
+    document.getElementById('preview-img').src = currentDataUrl;
+    document.getElementById('preview-card').classList.add('show');
+    document.getElementById('result-card').classList.remove('show');
+    document.getElementById('error-card').classList.remove('show');
+    currentResult = null;
+    document.getElementById('scroll') && document.getElementById('preview-card').scrollIntoView({behavior:'smooth', block:'nearest'});
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('btn-retake').addEventListener('click', () => {
+  resetUI();
+});
+
+document.getElementById('btn-analyze').addEventListener('click', async () => {
+  if (!currentB64) return;
+  document.getElementById('preview-card').classList.remove('show');
+  document.getElementById('analyzing-card').classList.add('show');
+  document.getElementById('error-card').classList.remove('show');
+  document.getElementById('btn-analyze').disabled = true;
+
+  const prompt = `You are a nutrition expert. Look at this food photo carefully and estimate macros.
+Return ONLY valid JSON with this exact structure — no markdown, no backticks, no extra text:
+{"name":"Specific food name","portion":"Estimated portion (e.g. 1 cup, 200g, 1 slice)","calories":350,"protein":25,"carbs":30,"fat":12,"notes":"1-2 sentence note about estimate confidence or nutritional highlights"}
+Be specific about the food. If multiple items, sum all macros. Give realistic estimates.`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: currentB64 } },
+          { type: 'text', text: prompt }
+        ]}]
+      })
+    });
+    if (!resp.ok) throw new Error('API ' + resp.status);
+    const data = await resp.json();
+    const text = data.content.map(b => b.text || '').join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    currentResult = parsed;
+
+    document.getElementById('result-img').src = currentDataUrl;
+    document.getElementById('result-name').textContent = parsed.name;
+    document.getElementById('result-portion').textContent = parsed.portion;
+    document.getElementById('r-cal').textContent = Math.round(parsed.calories);
+    document.getElementById('r-prot').textContent = Math.round(parsed.protein) + 'g';
+    document.getElementById('r-carb').textContent = Math.round(parsed.carbs) + 'g';
+    document.getElementById('r-fat').textContent = Math.round(parsed.fat) + 'g';
+    document.getElementById('result-notes').textContent = parsed.notes || '';
+    document.getElementById('analyzing-card').classList.remove('show');
+    document.getElementById('result-card').classList.add('show');
+  } catch(err) {
+    document.getElementById('analyzing-card').classList.remove('show');
+    showError('Couldn't analyze this image. Make sure it clearly shows food and try again.');
+    document.getElementById('preview-card').classList.add('show');
+  }
+  document.getElementById('btn-analyze').disabled = false;
+});
+
+document.getElementById('btn-discard').addEventListener('click', () => {
+  resetUI();
+});
+
+document.getElementById('btn-log').addEventListener('click', () => {
+  if (!currentResult) return;
+  log.push({ ...currentResult, thumb: currentDataUrl, ts: Date.now() });
+  saveLog();
+  updateSummary();
+  renderHistory();
+  resetUI();
+});
+
+document.getElementById('btn-clear').addEventListener('click', () => {
+  if (!log.length) return;
+  if (confirm('Clear all meals for today?')) {
+    log = [];
+    saveLog();
+    updateSummary();
+    renderHistory();
+  }
+});
+
+const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const now = new Date();
+document.getElementById('header-date').textContent = `${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}`;
+
+loadLog();
+updateSummary();
+renderHistory();
+</script>
+</body>
+</html>
